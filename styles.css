@@ -353,3 +353,18 @@ tbody td.dia-actual:not(.celda-m):not(.celda-g):not(.celda-c):not(.celda-f) { ba
 }
 .cfg-tab.activo { background: var(--primary); border-color: var(--primary); color: #fff; }
 .cfg-hint { flex-shrink: 0; margin: 0 0 8px 0; text-align: center; }
+
+/* =========================================================
+   12. LOOK & FEEL: franjas redondeadas y encabezado liviano
+   ========================================================= */
+/* "separate" permite redondear celdas; sin espacio entre ellas para que las franjas sigan continuas */
+table { border-collapse: separate; border-spacing: 0; }
+td.tramo-inicio { border-top-left-radius: 6px; border-top-right-radius: 6px; }
+td.tramo-fin { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; }
+
+/* Flechas simples, sin círculo gris (área táctil de 44px) */
+.icon-btn { background: transparent; width: 44px; height: 44px; }
+.icon-btn svg { width: 28px; height: 28px; }
+.icon-btn:active { background: #f3f4f6; }
+
+.btn-config { color: #4b5563; }

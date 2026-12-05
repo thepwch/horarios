@@ -185,15 +185,25 @@ function renderizarTabla() {
     headerDias.innerHTML = htmlHeader;
     subHeaderEntidades.innerHTML = htmlSub;
 
+    // Franjas: la letra solo en la primera celda de cada tramo; esquinas redondeadas al inicio y al final
+    const valor = (dia, idx, campo) => (idx < 0 || idx >= bloquesHorarios.length) ? null : (datosSemana[dia].bloques[bloquesHorarios[idx]]?.[campo] || "");
+    function celda(dia, idx, campo, clasesExtra) {
+        const v = valor(dia, idx, campo);
+        if (!v) return { clase: clasesExtra.trim(), texto: "" };
+        const inicio = valor(dia, idx - 1, campo) !== v;
+        const fin = valor(dia, idx + 1, campo) !== v;
+        const clase = `celda-${v.toLowerCase()}${inicio ? ' tramo-inicio' : ''}${fin ? ' tramo-fin' : ''} ${clasesExtra}`.trim();
+        return { clase, texto: inicio ? v : "" };
+    }
+
     let htmlBody = '';
-    bloquesHorarios.forEach(bloque => {
+    bloquesHorarios.forEach((bloque, idx) => {
         let fila = `<tr><td class="sticky-col">${bloque}</td>`;
         diasSemana.forEach(dia => {
-            let b = datosSemana[dia].bloques[bloque] || { oli: "", flor: "" };
             const claseHoy = dia === diaHoy ? ' dia-actual' : '';
-            let claseOli = ((b.oli ? `celda-${b.oli.toLowerCase()}` : '') + claseHoy).trim();
-            let claseFlor = (b.flor ? `celda-${b.flor.toLowerCase()} fin-dia` : 'fin-dia') + claseHoy;
-            fila += `<td class="${claseOli}">${b.oli}</td><td class="${claseFlor}">${b.flor}</td>`;
+            const o = celda(dia, idx, 'oli', claseHoy);
+            const f = celda(dia, idx, 'flor', 'fin-dia' + claseHoy);
+            fila += `<td class="${o.clase}">${o.texto}</td><td class="${f.clase}">${f.texto}</td>`;
         });
         htmlBody += fila + '</tr>';
     });
