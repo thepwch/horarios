@@ -129,9 +129,10 @@ function actualizarTituloWeb(fechaLunes) {
     fechaDomingo.setDate(fechaDomingo.getDate() + 6);
     const mesL = mesesCortos[fechaLunes.getMonth()];
     const mesD = mesesCortos[fechaDomingo.getMonth()];
-    let texto = `Semana del ${fechaLunes.getDate()} `;
-    if (mesL !== mesD) texto += `${mesL} `;
-    texto += `al ${fechaDomingo.getDate()} ${mesD}`;
+    // "30 nov – 6 dic" o, si es el mismo mes, "7 – 13 dic"
+    let texto = `${fechaLunes.getDate()}`;
+    if (mesL !== mesD) texto += ` ${mesL}`;
+    texto += ` – ${fechaDomingo.getDate()} ${mesD}`;
     document.getElementById('weekTitle').innerText = texto;
 }
 
@@ -544,7 +545,7 @@ function rangoTexto(t) {
 }
 
 function textoDeLaSemana() {
-    let lineas = [`*${document.getElementById('weekTitle').innerText}*`];
+    let lineas = [`*Semana ${document.getElementById('weekTitle').innerText}*`];
     diasSemana.forEach(dia => {
         const datos = datosNube[dia];
         const f = fechaDeDia(dia);
