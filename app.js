@@ -301,20 +301,45 @@ onSnapshot(doc(db, "config", "semanaPorDefecto"), snap => {
 // --- POPUP DE EDICIÓN ---
 let guardando = false;
 
-// Selector de ingreso de Flor: "Sin turno" + 09:00 a 21:00
+// Selector de ingreso de Flor: "Sin Flor" + 09:00 a 15:00 (lista corta para que la ventana del celular sea pequeña)
+const ingresosFlor = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00", "15:00"];
 ['florIngreso', 'cfgFlor'].forEach(function cargarSelectorFlor(id) {
     const select = document.getElementById(id);
-    let html = '<option value="">Sin Flor</option>';
-    bloquesHorarios.forEach(b => {
-        if (b !== "Despertar" && b !== "Dormir") html += `<option value="${b}">Flor ${b}</option>`;
-    });
-    select.innerHTML = html;
+    select.innerHTML = '<option value="">Sin Flor</option>' +
+        ingresosFlor.map(b => `<option value="${b}">Flor ${b}</option>`).join('');
 });
 
 function ingresoActualDeFlor(datos) {
     const primero = bloquesHorarios.find(b => b !== "Despertar" && b !== "Dormir" && datos.bloques[b]?.flor === "F");
     return primero || "";
 }
+
+// --- BOTÓN ATRÁS DEL CELULAR ---
+// Al abrir un popup se agrega una entrada al historial; "atrás" cierra el popup en lugar de salir de la app.
+let capaEnHistorial = false;
+let ignorarPopstate = false;
+
+function registrarCapaAbierta() {
+    if (capaEnHistorial) return;
+    history.pushState({ capa: true }, '');
+    capaEnHistorial = true;
+}
+
+// Al cerrar con la X, tocando afuera o guardando: quitamos la entrada que agregamos
+function quitarCapaDelHistorial() {
+    if (!capaEnHistorial) return;
+    capaEnHistorial = false;
+    ignorarPopstate = true;
+    history.back();
+}
+
+window.addEventListener('popstate', () => {
+    if (ignorarPopstate) { ignorarPopstate = false; return; }
+    if (!capaEnHistorial) return;
+    capaEnHistorial = false; // el navegador ya quitó la entrada
+    if (document.getElementById('editModal').classList.contains('show')) cancelarEdicion();
+    else if (document.getElementById('configModal').classList.contains('show')) cerrarConfigurador();
+});
 
 window.abrirModalEdicion = function(dia) {
     borrador = { dia, datos: JSON.parse(JSON.stringify(datosNube[dia])) };
@@ -328,9 +353,11 @@ window.abrirModalEdicion = function(dia) {
     modal.style.display = 'block';
     document.querySelector('.bottom-sheet').scrollTop = 0;
     setTimeout(() => modal.classList.add('show'), 10);
+    registrarCapaAbierta();
 };
 
 function cerrarModalAnimado() {
+    quitarCapaDelHistorial();
     let modal = document.getElementById('editModal');
     modal.classList.remove('show');
     setTimeout(() => { modal.style.display = 'none'; }, 300);
@@ -368,7 +395,14 @@ function montarEditor({ grid, radioName, select, obtenerDatos, alCambiar }) {
 
     function sincronizarSelect() {
         const datos = obtenerDatos();
-        if (datos) select.value = ingresoActualDeFlor(datos);
+        if (!datos) return;
+        const ingreso = ingresoActualDeFlor(datos);
+        // Si un día guardado tiene un ingreso fuera de la lista corta (ej. 16:00), se muestra igual
+        select.querySelectorAll('option[data-extra]').forEach(o => o.remove());
+        if (ingreso && !ingresosFlor.includes(ingreso)) {
+            select.insertAdjacentHTML('beforeend', `<option value="${ingreso}" data-extra>Flor ${ingreso}</option>`);
+        }
+        select.value = ingreso;
     }
 
     function pintar(celda) {
@@ -525,11 +559,13 @@ window.abrirConfigurador = function() {
     const modal = document.getElementById('configModal');
     modal.style.display = 'block';
     setTimeout(() => modal.classList.add('show'), 10);
+    registrarCapaAbierta();
 };
 
 function cerrarConfigurador() {
     if (cfgGuardando) return;
     cfgBorrador = null;
+    quitarCapaDelHistorial();
     const modal = document.getElementById('configModal');
     modal.classList.remove('show');
     setTimeout(() => { modal.style.display = 'none'; }, 300);
