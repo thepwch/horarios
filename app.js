@@ -44,9 +44,9 @@ function obtenerDatosPlantilla(tipoPlantilla) {
         const esHora = bloque !== "Despertar" && bloque !== "Dormir";
         if (tipoPlantilla === "Guarangos") {
             const extremo = ["Despertar", "09:00", "20:00", "21:00", "Dormir"].includes(bloque);
-            delDia[bloque] = { oli: extremo ? "M" : "G", flor: (esHora && hora >= 9 && hora <= 18) ? "F" : "" };
+            delDia[bloque] = { oli: extremo ? "M" : "G", flor: (esHora && hora >= 9 && hora <= 17) ? "F" : "" };
         } else { // Miraflores
-            delDia[bloque] = { oli: "M", flor: (esHora && hora >= 12 && hora <= 21) ? "F" : "" };
+            delDia[bloque] = { oli: "M", flor: (esHora && hora >= 12 && hora <= 20) ? "F" : "" };
         }
     });
     return delDia;
@@ -385,6 +385,12 @@ function agruparTramos(datos, campo) {
     return tramos;
 }
 
+// El bloque "17:00" cubre de 17:00 a 18:00: la salida es una hora después del último bloque
+function horaSalida(bloque) {
+    const h = parseInt(bloque);
+    return isNaN(h) ? bloque : String(h + 1).padStart(2, '0') + ":00";
+}
+
 function textoDelDia(dia, datos, comentario) {
     const f = fechaDeDia(dia);
     let lineas = [`*${dia} ${f.getDate()} ${mesesCortos[f.getMonth()]}*`, '', '📍 *Oli*'];
@@ -393,7 +399,7 @@ function textoDelDia(dia, datos, comentario) {
         lineas.push(`• ${nombresUbicacion[t.valor] || t.valor}: ${rango}`);
     });
     const turnos = agruparTramos(datos, 'flor').filter(t => t.valor === "F");
-    lineas.push('', '👩‍🍼 *Flor*: ' + (turnos.length ? turnos.map(t => `${t.desde} a ${t.hasta}`).join(' y ') : 'no viene'));
+    lineas.push('', '👩‍🍼 *Flor*: ' + (turnos.length ? turnos.map(t => `${t.desde} a ${horaSalida(t.hasta)}`).join(' y ') : 'no viene'));
     if (comentario && comentario.trim()) lineas.push('', `📝 ${comentario.trim()}`);
     return lineas.join('\n');
 }
