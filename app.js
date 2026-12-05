@@ -185,7 +185,7 @@ function renderizarTabla() {
     let htmlNotas = '';
     diasSemana.forEach(dia => {
         let c = datosSemana[dia].comentarios;
-        if (c && c.trim() !== "") htmlNotas += `<p><strong>${dia}:</strong> ${escaparHTML(c)}</p>`;
+        if (c && c.trim() !== "") htmlNotas += `<p><strong>${nombresCortos[dia]} ${fechaDeDia(dia).getDate()}:</strong> ${escaparHTML(c)}</p>`;
     });
     document.getElementById('listaComentarios').innerHTML = htmlNotas || '<p style="color: #ccc;"><em>Sin notas.</em></p>';
 }
@@ -234,9 +234,9 @@ let pintando = false;
 // Selector de ingreso de Flor: "Sin turno" + 09:00 a 21:00
 (function cargarSelectorFlor() {
     const select = document.getElementById('florIngreso');
-    let html = '<option value="">Sin turno</option>';
+    let html = '<option value="">Sin Flor</option>';
     bloquesHorarios.forEach(b => {
-        if (b !== "Despertar" && b !== "Dormir") html += `<option value="${b}">${b}</option>`;
+        if (b !== "Despertar" && b !== "Dormir") html += `<option value="${b}">Flor ${b}</option>`;
     });
     select.innerHTML = html;
 })();
@@ -372,7 +372,9 @@ window.guardarDiaEnFirebase = async function() {
     }
 };
 
-// --- COMPARTIR POR WHATSAPP ---
+// --- COMPARTIR SEMANA POR WHATSAPP ---
+const nombresWhatsapp = { "Lunes": "Lun", "Martes": "Mar", "Miércoles": "Mié", "Jueves": "Jue", "Viernes": "Vie", "Sábado": "Sáb" };
+
 // Agrupa bloques consecutivos con el mismo valor: [{valor, desde, hasta}]
 function agruparTramos(datos, campo) {
     let tramos = [];
@@ -385,29 +387,44 @@ function agruparTramos(datos, campo) {
     return tramos;
 }
 
-// El bloque "17:00" cubre de 17:00 a 18:00: la salida es una hora después del último bloque
+// Hora en que termina un bloque: "17:00" cubre de 17:00 a 18:00; Despertar termina a las 09:00
 function horaSalida(bloque) {
+    if (bloque === "Despertar") return "09:00";
     const h = parseInt(bloque);
     return isNaN(h) ? bloque : String(h + 1).padStart(2, '0') + ":00";
 }
 
-function textoDelDia(dia, datos, comentario) {
-    const f = fechaDeDia(dia);
-    let lineas = [`*${dia} ${f.getDate()} ${mesesCortos[f.getMonth()]}*`, '', '📍 *Oli*'];
-    agruparTramos(datos, 'oli').filter(t => t.valor).forEach(t => {
-        const rango = t.desde === t.hasta ? t.desde : `${t.desde} a ${t.hasta}`;
-        lineas.push(`• ${nombresUbicacion[t.valor] || t.valor}: ${rango}`);
+function rangoTexto(t) {
+    if (t.desde === t.hasta && (t.desde === "Despertar" || t.desde === "Dormir")) return t.desde;
+    if (t.hasta === "Dormir") return `${t.desde}–Dormir`;
+    return `${t.desde}–${horaSalida(t.hasta)}`;
+}
+
+function textoDeLaSemana() {
+    let lineas = [`*${document.getElementById('weekTitle').innerText}*`];
+    diasSemana.forEach(dia => {
+        const datos = datosNube[dia];
+        const f = fechaDeDia(dia);
+        lineas.push('', `*${nombresWhatsapp[dia]} ${f.getDate()}*`);
+
+        const tramosOli = agruparTramos(datos, 'oli').filter(t => t.valor);
+        if (tramosOli.length === 1 && tramosOli[0].desde === "Despertar" && tramosOli[0].hasta === "Dormir") {
+            lineas.push(`📍 ${nombresUbicacion[tramosOli[0].valor] || tramosOli[0].valor} todo el día`);
+        } else {
+            lineas.push('📍 ' + tramosOli.map(t => `${nombresUbicacion[t.valor] || t.valor} ${rangoTexto(t)}`).join(' · '));
+        }
+
+        const turnos = agruparTramos(datos, 'flor').filter(t => t.valor === "F");
+        lineas.push('👩‍🍼 ' + (turnos.length ? 'Flor ' + turnos.map(rangoTexto).join(' y ') : 'Flor no viene'));
+
+        const c = (datos.comentarios || '').trim();
+        if (c) lineas.push(`📝 ${c}`);
     });
-    const turnos = agruparTramos(datos, 'flor').filter(t => t.valor === "F");
-    lineas.push('', '👩‍🍼 *Flor*: ' + (turnos.length ? turnos.map(t => `${t.desde} a ${horaSalida(t.hasta)}`).join(' y ') : 'no viene'));
-    if (comentario && comentario.trim()) lineas.push('', `📝 ${comentario.trim()}`);
     return lineas.join('\n');
 }
 
-window.compartirWhatsapp = function() {
-    if (!borrador) return;
-    const texto = textoDelDia(borrador.dia, borrador.datos, document.getElementById('comentariosDia').value);
-    window.open('https://wa.me/?text=' + encodeURIComponent(texto), '_blank');
+window.compartirSemana = function() {
+    window.open('https://wa.me/?text=' + encodeURIComponent(textoDeLaSemana()), '_blank');
 };
 
 // --- NAVEGACIÓN ENTRE SEMANAS ---

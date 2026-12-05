@@ -259,3 +259,57 @@ tbody td.dia-actual:not(.celda-m):not(.celda-g):not(.celda-c):not(.celda-f) { ba
 .editor-grid .celda-g { background: var(--color-g); }
 .editor-grid .celda-c { background: var(--color-c); }
 .editor-grid .celda-f { background: var(--color-f); }
+
+/* =========================================================
+   9. TANDA 3: notas grandes y popup en una sola pantalla
+   ========================================================= */
+.comentarios-section {
+    height: 28vh; height: 28dvh; min-height: 140px;
+    display: flex; flex-direction: column;
+    padding: 10px 16px 12px;
+}
+.notas-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+.notas-head h3 { margin: 0; }
+.btn-share {
+    border: 1px solid #25D366; background: #fff; color: #128C7E;
+    border-radius: 16px; padding: 6px 12px; font-size: 13px; font-weight: 600; font-family: inherit; cursor: pointer;
+}
+.btn-share:active { transform: scale(0.97); }
+.comentarios-lista { height: auto; flex: 1 1 auto; min-height: 0; }
+.comentarios-lista p { font-size: 15px; line-height: 1.35; margin: 6px 0; }
+
+/* Popup: altura fija y la grilla se reparte el espacio, sin scroll */
+.bottom-sheet {
+    height: 92vh; height: 92dvh; max-height: 760px;
+    display: flex; flex-direction: column; padding: 12px 16px 16px;
+}
+.drag-handle { margin: 0 auto 10px auto; flex-shrink: 0; }
+.modal-head { margin-bottom: 10px; flex-shrink: 0; }
+.modal-head h3 { font-size: 18px; }
+
+.editor-controles { flex-direction: row; gap: 6px; align-items: stretch; flex-shrink: 0; margin-bottom: 10px; }
+.editor-controles .radio-group { flex: 3; margin: 0; gap: 6px; flex-wrap: nowrap; }
+.editor-controles .radio-group label { padding: 9px 2px; font-size: 12px; border-width: 2px; }
+.editor-controles select { flex: 1.3; margin: 0; padding: 6px 4px; font-size: 13px; min-width: 0; }
+
+.editor-grid {
+    flex: 1 1 auto; min-height: 0; margin-bottom: 10px;
+    grid-template-rows: repeat(15, minmax(22px, 1fr)); gap: 2px 4px;
+}
+.ed-oli, .ed-flor { height: auto; font-size: 12px; }
+.ed-hora { font-size: 11px; }
+
+.bottom-sheet textarea { height: 52px; flex-shrink: 0; margin: 0 0 10px 0; padding: 8px 10px; font-size: 16px; }
+.bottom-sheet .btn-primary { flex-shrink: 0; padding: 12px; }
+.editor-grid { grid-template-rows: repeat(15, minmax(20px, 1fr)); }
+@media (max-height: 700px) {
+    .bottom-sheet textarea { height: 44px; }
+    .drag-handle { margin-bottom: 6px; }
+    .modal-head { margin-bottom: 6px; }
+}
+@media (max-width: 380px) {
+    .icon-btn { width: 46px; height: 46px; }
+    .icon-btn svg { width: 26px; height: 26px; }
+    #weekTitle { font-size: 15px; padding: 0 4px; }
+    .app-header { padding: 8px 10px; }
+}
