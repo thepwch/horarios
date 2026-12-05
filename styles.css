@@ -336,3 +336,20 @@ tbody td.dia-actual:not(.celda-m):not(.celda-g):not(.celda-c):not(.celda-f) { ba
 }
 .btn-hoy.visible { opacity: 1; transform: none; pointer-events: auto; }
 .btn-hoy:active { transform: scale(0.95); }
+
+/* =========================================================
+   11. CONFIGURADOR DE SEMANA POR DEFECTO
+   ========================================================= */
+.notas-acciones { display: flex; gap: 8px; align-items: center; }
+.btn-config {
+    width: 34px; height: 34px; border-radius: 50%; border: 1px solid #d1d5db; background: #fff;
+    font-size: 16px; line-height: 1; display: flex; align-items: center; justify-content: center; cursor: pointer; padding: 0;
+}
+.btn-config:active { transform: scale(0.95); }
+.cfg-tabs { display: flex; gap: 4px; margin-bottom: 10px; flex-shrink: 0; }
+.cfg-tab {
+    flex: 1; padding: 8px 0; border-radius: 8px; border: 1px solid #e5e7eb; background: #f9fafb;
+    font-family: inherit; font-size: 13px; font-weight: 600; color: #4b5563; cursor: pointer;
+}
+.cfg-tab.activo { background: var(--primary); border-color: var(--primary); color: #fff; }
+.cfg-hint { flex-shrink: 0; margin: 0 0 8px 0; text-align: center; }

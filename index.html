@@ -48,7 +48,10 @@
     <div class="comentarios-section">
         <div class="notas-head">
             <h3>Notas</h3>
-            <button id="btnCompartirSemana" class="btn-share" onclick="compartirSemana()">Compartir semana</button>
+            <div class="notas-acciones">
+                <button id="btnConfig" class="btn-config" onclick="abrirConfigurador()" aria-label="Configurar semana por defecto">⚙️</button>
+                <button id="btnCompartirSemana" class="btn-share" onclick="compartirSemana()">Compartir semana</button>
+            </div>
         </div>
         <div id="listaComentarios" class="comentarios-lista"></div>
     </div>
@@ -77,6 +80,34 @@
             <textarea id="comentariosDia" placeholder="Comentarios del día (ej: cita médica 4pm)"></textarea>
 
             <button id="btnGuardar" onclick="guardarDiaEnFirebase()" class="btn btn-primary">Guardar Cambios</button>
+        </div>
+    </div>
+
+    <div id="configModal" class="modal">
+        <div class="modal-overlay" id="configOverlay"></div>
+        <div class="modal-content bottom-sheet">
+            <div class="drag-handle"></div>
+
+            <div class="modal-head">
+                <h3>Semana por defecto</h3>
+                <span id="closeConfig" class="close-btn">&times;</span>
+            </div>
+
+            <div id="cfgTabs" class="cfg-tabs"></div>
+
+            <div class="editor-controles">
+                <div class="radio-group">
+                    <label><input type="radio" name="cfgUbicacion" value="M" checked> <span>Miraflores</span></label>
+                    <label><input type="radio" name="cfgUbicacion" value="G"> <span>Guarangos</span></label>
+                    <label><input type="radio" name="cfgUbicacion" value="C"> <span>Calle 11</span></label>
+                </div>
+                <select id="cfgFlor" aria-label="Ingreso de Flor"></select>
+            </div>
+
+            <div id="cfgGrid" class="editor-grid"></div>
+
+            <p class="hint-text cfg-hint">Se aplica a los días que todavía no se han guardado.</p>
+            <button id="btnGuardarConfig" onclick="guardarConfigurador()" class="btn btn-primary">Guardar semana por defecto</button>
         </div>
     </div>
 

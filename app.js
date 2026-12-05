@@ -52,11 +52,28 @@ function obtenerDatosPlantilla(tipoPlantilla) {
     return delDia;
 }
 
+// Semana por defecto de fábrica: Miércoles Guarangos, el resto Miraflores
+function semanaDeFabrica() {
+    let dias = {};
+    diasSemana.forEach(dia => {
+        dias[dia] = { bloques: obtenerDatosPlantilla(dia === "Miércoles" ? "Guarangos" : "Miraflores") };
+    });
+    return dias;
+}
+
+// Semana por defecto configurada en Firestore (config/semanaPorDefecto); null = usar la de fábrica
+let configDefecto = null;
+
+function bloquesPorDefecto(dia) {
+    const fabrica = semanaDeFabrica()[dia].bloques;
+    const config = configDefecto?.[dia]?.bloques;
+    return JSON.parse(JSON.stringify(config ? { ...fabrica, ...config } : fabrica));
+}
+
 function generarSemanaPorDefecto() {
     let semana = {};
     diasSemana.forEach(dia => {
-        const plantilla = dia === "Miércoles" ? "Guarangos" : "Miraflores";
-        semana[dia] = { plantilla, bloques: obtenerDatosPlantilla(plantilla), comentarios: "" };
+        semana[dia] = { bloques: bloquesPorDefecto(dia), comentarios: "" };
     });
     return semana;
 }
@@ -126,12 +143,13 @@ function indiceBloqueActual() {
 }
 
 // --- ESTADO ---
-// datosNube: lo confirmado en Firestore (combinado con plantillas)
+// datosNube: lo confirmado en Firestore (combinado con la semana por defecto)
 // borrador: { dia, datos } mientras el popup está abierto; se ve en la tabla como vista previa
 let datosNube = generarSemanaPorDefecto();
 let borrador = null;
 let primeraCarga = true;
 let cancelarSuscripcion = null;
+let ultimoGuardado = null; // datos crudos de la semana visible tal como están en Firestore
 
 function datosEnPantalla() {
     if (!borrador) return datosNube;
@@ -209,13 +227,15 @@ function suscribirSemana() {
     semanaActualId = generarIdSemana(lunes);
     actualizarTituloWeb(lunes);
 
+    ultimoGuardado = null;
     datosNube = generarSemanaPorDefecto();
     renderizarTabla();
 
     const idEscuchado = semanaActualId;
     cancelarSuscripcion = onSnapshot(doc(db, "semanas", idEscuchado), snap => {
         if (idEscuchado !== semanaActualId) return; // respuesta de una semana que ya no se mira
-        datosNube = combinarConDefecto(snap.exists() ? snap.data() : null);
+        ultimoGuardado = snap.exists() ? snap.data() : null;
+        datosNube = combinarConDefecto(ultimoGuardado);
         renderizarTabla();
         if (primeraCarga) {
             primeraCarga = false;
@@ -227,19 +247,25 @@ function suscribirSemana() {
 }
 window.inicializarApp = suscribirSemana;
 
+// Escucha la configuración de la semana por defecto
+onSnapshot(doc(db, "config", "semanaPorDefecto"), snap => {
+    configDefecto = snap.exists() ? (snap.data().dias || null) : null;
+    datosNube = combinarConDefecto(ultimoGuardado);
+    renderizarTabla();
+}, error => console.error("Error leyendo configuración:", error));
+
 // --- POPUP DE EDICIÓN ---
 let guardando = false;
-let pintando = false;
 
 // Selector de ingreso de Flor: "Sin turno" + 09:00 a 21:00
-(function cargarSelectorFlor() {
-    const select = document.getElementById('florIngreso');
+['florIngreso', 'cfgFlor'].forEach(function cargarSelectorFlor(id) {
+    const select = document.getElementById(id);
     let html = '<option value="">Sin Flor</option>';
     bloquesHorarios.forEach(b => {
         if (b !== "Despertar" && b !== "Dormir") html += `<option value="${b}">Flor ${b}</option>`;
     });
     select.innerHTML = html;
-})();
+});
 
 function ingresoActualDeFlor(datos) {
     const primero = bloquesHorarios.find(b => b !== "Despertar" && b !== "Dormir" && datos.bloques[b]?.flor === "F");
@@ -251,7 +277,7 @@ window.abrirModalEdicion = function(dia) {
     const f = fechaDeDia(dia);
     document.getElementById('modalTitle').innerText = `${dia} ${f.getDate()} ${mesesCortos[f.getMonth()]}`;
     document.getElementById('comentariosDia').value = borrador.datos.comentarios || "";
-    document.getElementById('florIngreso').value = ingresoActualDeFlor(borrador.datos);
+    editorDia.sincronizarSelect();
     renderizarEditor();
 
     let modal = document.getElementById('editModal');
@@ -276,63 +302,113 @@ function cancelarEdicion() {
 document.getElementById('closeModal').addEventListener('click', cancelarEdicion);
 document.getElementById('modalOverlay').addEventListener('click', cancelarEdicion);
 
-// Mini grilla del día dentro del popup
-function renderizarEditor() {
-    let html = '';
-    bloquesHorarios.forEach(bloque => {
-        const b = borrador.datos.bloques[bloque];
-        const claseOli = b.oli ? `celda-${b.oli.toLowerCase()}` : '';
-        const claseFlor = b.flor ? 'celda-f' : '';
-        html += `<div class="ed-hora">${bloque}</div>` +
-                `<div class="ed-oli ${claseOli}" data-bloque="${bloque}">${b.oli ? nombresUbicacion[b.oli] : '—'}</div>` +
-                `<div class="ed-flor ${claseFlor}">${b.flor}</div>`;
+// --- EDITOR DE FRANJAS (reutilizable) ---
+// Pincel de Oli (tocar/arrastrar) + ingreso de Flor (9 horas). obtenerDatos() devuelve {bloques}.
+function montarEditor({ grid, radioName, select, obtenerDatos, alCambiar }) {
+    let pintando = false;
+
+    function render() {
+        const datos = obtenerDatos();
+        if (!datos) return;
+        let html = '';
+        bloquesHorarios.forEach(bloque => {
+            const b = datos.bloques[bloque];
+            const claseOli = b.oli ? `celda-${b.oli.toLowerCase()}` : '';
+            const claseFlor = b.flor ? 'celda-f' : '';
+            html += `<div class="ed-hora">${bloque}</div>` +
+                    `<div class="ed-oli ${claseOli}" data-bloque="${bloque}">${b.oli ? nombresUbicacion[b.oli] : '—'}</div>` +
+                    `<div class="ed-flor ${claseFlor}">${b.flor}</div>`;
+        });
+        grid.innerHTML = html;
+    }
+
+    function sincronizarSelect() {
+        const datos = obtenerDatos();
+        if (datos) select.value = ingresoActualDeFlor(datos);
+    }
+
+    function pintar(celda) {
+        const datos = obtenerDatos();
+        if (!celda || !celda.classList.contains('ed-oli') || !datos) return;
+        const bloque = celda.dataset.bloque;
+        const ubi = document.querySelector(`input[name="${radioName}"]:checked`).value;
+        if (datos.bloques[bloque].oli === ubi) return;
+        datos.bloques[bloque].oli = ubi;
+        celda.className = `ed-oli celda-${ubi.toLowerCase()}`;
+        celda.textContent = nombresUbicacion[ubi];
+        alCambiar();
+    }
+
+    grid.addEventListener('pointerdown', e => {
+        const celda = e.target.closest('.ed-oli');
+        if (!celda) return;
+        e.preventDefault();
+        if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
+        pintando = true;
+        pintar(celda);
     });
-    document.getElementById('editorGrid').innerHTML = html;
+    grid.addEventListener('pointermove', e => {
+        if (!pintando) return;
+        const el = document.elementFromPoint(e.clientX, e.clientY);
+        pintar(el && el.closest('.ed-oli'));
+    });
+    ['pointerup', 'pointercancel'].forEach(ev => window.addEventListener(ev, () => { pintando = false; }));
+
+    // Turno de Flor: 9 horas consecutivas desde el ingreso (nunca Despertar ni Dormir)
+    select.addEventListener('change', () => {
+        const datos = obtenerDatos();
+        if (!datos) return;
+        const idxIngreso = select.value ? bloquesHorarios.indexOf(select.value) : Infinity;
+        let horas = 0;
+        bloquesHorarios.forEach((bloque, idx) => {
+            let marca = "";
+            if (bloque !== "Despertar" && bloque !== "Dormir" && idx >= idxIngreso && horas < 9) {
+                marca = "F";
+                horas++;
+            }
+            datos.bloques[bloque].flor = marca;
+        });
+        render();
+        alCambiar();
+    });
+
+    return { render, sincronizarSelect };
 }
 
-function pintarCelda(celda) {
-    if (!celda || !celda.classList.contains('ed-oli') || !borrador) return;
-    const bloque = celda.dataset.bloque;
-    const ubi = document.querySelector('input[name="oliUbicacion"]:checked').value;
-    if (borrador.datos.bloques[bloque].oli === ubi) return;
-    borrador.datos.bloques[bloque].oli = ubi;
-    celda.className = `ed-oli celda-${ubi.toLowerCase()}`;
-    celda.textContent = nombresUbicacion[ubi];
-    renderizarTabla();
+const editorDia = montarEditor({
+    grid: document.getElementById('editorGrid'),
+    radioName: 'oliUbicacion',
+    select: document.getElementById('florIngreso'),
+    obtenerDatos: () => borrador?.datos,
+    alCambiar: renderizarTabla
+});
+function renderizarEditor() { editorDia.render(); }
+
+// Muestra el botón con "Guardando…" → "✓ Guardado" y ejecuta cerrar() al final
+async function guardarConAnimacion(btn, accion, cerrar) {
+    const textoOriginal = btn.innerHTML;
+    btn.disabled = true;
+    btn.innerHTML = 'Guardando…';
+    try {
+        await accion();
+        btn.classList.add('btn-ok');
+        btn.innerHTML = '✓ Guardado';
+        await new Promise(r => setTimeout(r, 800));
+        cerrar();
+        setTimeout(() => {
+            btn.classList.remove('btn-ok');
+            btn.innerHTML = textoOriginal;
+            btn.disabled = false;
+        }, 300);
+        return true;
+    } catch (error) {
+        console.error("Error guardando datos:", error);
+        btn.innerHTML = textoOriginal;
+        btn.disabled = false;
+        alert("No se pudo guardar: hubo un error al conectar con la base de datos. Revisa tu conexión e inténtalo de nuevo.");
+        return false;
+    }
 }
-
-const editorGrid = document.getElementById('editorGrid');
-editorGrid.addEventListener('pointerdown', e => {
-    const celda = e.target.closest('.ed-oli');
-    if (!celda) return;
-    e.preventDefault();
-    if (e.target.hasPointerCapture?.(e.pointerId)) e.target.releasePointerCapture(e.pointerId);
-    pintando = true;
-    pintarCelda(celda);
-});
-editorGrid.addEventListener('pointermove', e => {
-    if (!pintando) return;
-    const el = document.elementFromPoint(e.clientX, e.clientY);
-    pintarCelda(el && el.closest('.ed-oli'));
-});
-['pointerup', 'pointercancel'].forEach(ev => window.addEventListener(ev, () => { pintando = false; }));
-
-// Turno de Flor: 9 horas consecutivas desde el ingreso (nunca Despertar ni Dormir)
-document.getElementById('florIngreso').addEventListener('change', e => {
-    const ingreso = e.target.value;
-    const idxIngreso = ingreso ? bloquesHorarios.indexOf(ingreso) : Infinity;
-    let horas = 0;
-    bloquesHorarios.forEach((bloque, idx) => {
-        let marca = "";
-        if (bloque !== "Despertar" && bloque !== "Dormir" && idx >= idxIngreso && horas < 9) {
-            marca = "F";
-            horas++;
-        }
-        borrador.datos.bloques[bloque].flor = marca;
-    });
-    renderizarEditor();
-    renderizarTabla();
-});
 
 // Guardar SOLO el día editado (merge), para no pisar cambios de otra persona en otros días
 window.guardarDiaEnFirebase = async function() {
@@ -370,6 +446,63 @@ window.guardarDiaEnFirebase = async function() {
         guardando = false;
         alert("No se pudo guardar: hubo un error al conectar con la base de datos. Revisa tu conexión e inténtalo de nuevo.");
     }
+};
+
+// --- CONFIGURADOR DE LA SEMANA POR DEFECTO ---
+let cfgBorrador = null;   // { Lunes: {bloques}, ... } mientras el configurador está abierto
+let cfgDia = "Lunes";
+let cfgGuardando = false;
+
+const editorConfig = montarEditor({
+    grid: document.getElementById('cfgGrid'),
+    radioName: 'cfgUbicacion',
+    select: document.getElementById('cfgFlor'),
+    obtenerDatos: () => cfgBorrador?.[cfgDia],
+    alCambiar: () => {}
+});
+
+function renderizarTabsConfig() {
+    document.getElementById('cfgTabs').innerHTML = diasSemana.map(dia =>
+        `<button class="cfg-tab${dia === cfgDia ? ' activo' : ''}" onclick="elegirDiaConfig('${dia}')">${nombresWhatsapp[dia]}</button>`
+    ).join('');
+}
+
+window.elegirDiaConfig = function(dia) {
+    cfgDia = dia;
+    renderizarTabsConfig();
+    editorConfig.sincronizarSelect();
+    editorConfig.render();
+};
+
+window.abrirConfigurador = function() {
+    cfgBorrador = {};
+    diasSemana.forEach(dia => { cfgBorrador[dia] = { bloques: bloquesPorDefecto(dia) }; });
+    elegirDiaConfig("Lunes");
+    const modal = document.getElementById('configModal');
+    modal.style.display = 'block';
+    setTimeout(() => modal.classList.add('show'), 10);
+};
+
+function cerrarConfigurador() {
+    if (cfgGuardando) return;
+    cfgBorrador = null;
+    const modal = document.getElementById('configModal');
+    modal.classList.remove('show');
+    setTimeout(() => { modal.style.display = 'none'; }, 300);
+}
+document.getElementById('closeConfig').addEventListener('click', cerrarConfigurador);
+document.getElementById('configOverlay').addEventListener('click', cerrarConfigurador);
+
+window.guardarConfigurador = async function() {
+    if (cfgGuardando || !cfgBorrador) return;
+    cfgGuardando = true;
+    const datos = JSON.parse(JSON.stringify(cfgBorrador));
+    await guardarConAnimacion(
+        document.getElementById('btnGuardarConfig'),
+        () => setDoc(doc(db, "config", "semanaPorDefecto"), { dias: datos, actualizado: new Date().toISOString() }),
+        () => { cfgGuardando = false; cerrarConfigurador(); }
+    );
+    cfgGuardando = false;
 };
 
 // --- COMPARTIR SEMANA POR WHATSAPP ---
