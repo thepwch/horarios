@@ -313,3 +313,6 @@ tbody td.dia-actual:not(.celda-m):not(.celda-g):not(.celda-c):not(.celda-f) { ba
     #weekTitle { font-size: 15px; padding: 0 4px; }
     .app-header { padding: 8px 10px; }
 }
+
+/* Espacio en blanco al final de la lista de notas (~2 líneas) para que la última no quede tapada por la barra del celular */
+.comentarios-lista::after { content: ""; display: block; height: 50px; }
