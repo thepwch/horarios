@@ -428,14 +428,55 @@ window.compartirSemana = function() {
 };
 
 // --- NAVEGACIÓN ENTRE SEMANAS ---
-document.getElementById('prevWeek').addEventListener('click', () => {
-    fechaActualVista.setDate(fechaActualVista.getDate() - 7);
+const fechaInicial = new Date(fechaActualVista); // semana que se muestra al abrir (lunes siguiente si es domingo)
+const idSemanaInicial = generarIdSemana(obtenerLunes(fechaInicial));
+
+function animarTabla(direccion) {
+    const tabla = document.getElementById('horarioTable');
+    tabla.classList.remove('slide-izq', 'slide-der');
+    void tabla.offsetWidth; // reinicia la animación
+    tabla.classList.add(direccion > 0 ? 'slide-izq' : 'slide-der');
+}
+
+function actualizarBotonHoy() {
+    document.getElementById('btnHoy').classList.toggle('visible', semanaActualId !== idSemanaInicial);
+}
+
+function cambiarSemana(semanas) {
+    fechaActualVista.setDate(fechaActualVista.getDate() + 7 * semanas);
     suscribirSemana();
-});
-document.getElementById('nextWeek').addEventListener('click', () => {
-    fechaActualVista.setDate(fechaActualVista.getDate() + 7);
+    animarTabla(semanas);
+    actualizarBotonHoy();
+}
+
+document.getElementById('prevWeek').addEventListener('click', () => cambiarSemana(-1));
+document.getElementById('nextWeek').addEventListener('click', () => cambiarSemana(1));
+
+document.getElementById('btnHoy').addEventListener('click', () => {
+    const direccion = semanaActualId < idSemanaInicial ? 1 : -1;
+    fechaActualVista = new Date(fechaInicial);
     suscribirSemana();
+    animarTabla(direccion);
+    actualizarBotonHoy();
+    setTimeout(autoscrollHoraActual, 350);
 });
+
+// Deslizar el dedo sobre la tabla: izquierda = semana siguiente, derecha = semana anterior
+(function activarSwipe() {
+    const zona = document.querySelector('.table-container');
+    let x0 = null, y0 = null;
+    zona.addEventListener('touchstart', e => {
+        if (e.touches.length !== 1) { x0 = null; return; }
+        x0 = e.touches[0].clientX; y0 = e.touches[0].clientY;
+    }, { passive: true });
+    zona.addEventListener('touchend', e => {
+        if (x0 === null) return;
+        const dx = e.changedTouches[0].clientX - x0;
+        const dy = e.changedTouches[0].clientY - y0;
+        x0 = null;
+        if (Math.abs(dx) >= 70 && Math.abs(dx) > Math.abs(dy) * 1.5) cambiarSemana(dx < 0 ? 1 : -1);
+    }, { passive: true });
+})();
 
 // --- INSTALAR COMO APP (PWA) ---
 if ('serviceWorker' in navigator) {

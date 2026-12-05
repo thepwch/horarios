@@ -316,3 +316,23 @@ tbody td.dia-actual:not(.celda-m):not(.celda-g):not(.celda-c):not(.celda-f) { ba
 
 /* Espacio en blanco al final de la lista de notas (~2 líneas) para que la última no quede tapada por la barra del celular */
 .comentarios-lista::after { content: ""; display: block; height: 50px; }
+
+/* =========================================================
+   10. NAVEGACIÓN: swipe y botón Hoy
+   ========================================================= */
+.table-container { touch-action: pan-y; }
+#horarioTable.slide-izq { animation: entrarIzq 0.25s ease-out; }
+#horarioTable.slide-der { animation: entrarDer 0.25s ease-out; }
+@keyframes entrarIzq { from { transform: translateX(40px); opacity: 0.3; } to { transform: none; opacity: 1; } }
+@keyframes entrarDer { from { transform: translateX(-40px); opacity: 0.3; } to { transform: none; opacity: 1; } }
+
+.btn-hoy {
+    position: fixed; right: 14px; bottom: calc(28vh + 14px); bottom: calc(28dvh + 14px);
+    z-index: 50; border: none; border-radius: 22px; padding: 10px 18px;
+    background: var(--primary); color: #fff; font-family: inherit; font-size: 15px; font-weight: 700;
+    box-shadow: 0 4px 14px rgba(37, 99, 235, 0.35);
+    opacity: 0; transform: translateY(10px) scale(0.9); pointer-events: none;
+    transition: opacity 0.2s, transform 0.2s;
+}
+.btn-hoy.visible { opacity: 1; transform: none; pointer-events: auto; }
+.btn-hoy:active { transform: scale(0.95); }
