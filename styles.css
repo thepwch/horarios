@@ -223,3 +223,39 @@ tbody td.dia-actual:not(.celda-m):not(.celda-g):not(.celda-c):not(.celda-f) { ba
 #horarioTable thead .sticky-col { background: var(--bg-app); }
 #horarioTable thead .dia-header { border-bottom: none; box-shadow: inset 0 -1px 0 #ddd; }
 #horarioTable thead .sub-header td { border-bottom: none; box-shadow: inset 0 -1px 0 #ddd; }
+
+/* =========================================================
+   8. TANDA 2: título en una línea, encabezados alineados, editor
+   ========================================================= */
+#weekTitle { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; flex: 1; padding: 0 8px; }
+
+/* Nombre del día siempre en la misma línea; HOY y el punto flotan sin ocupar espacio */
+.dia-header { padding: 14px 2px; white-space: nowrap; }
+.dia-nombre { position: relative; display: inline-block; }
+.dia-nombre .dot-nota { position: absolute; top: -3px; right: -8px; margin: 0; }
+
+.modal-head { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+.modal-head h3 { margin: 0; font-size: 20px; }
+.editor-label { font-size: 14px; font-weight: 600; color: var(--text-main); display: block; }
+.editor-controles { display: flex; flex-direction: column; gap: 12px; }
+.editor-controles .radio-group { margin-top: 6px; }
+.editor-controles select { margin-top: 6px; }
+
+.editor-grid {
+    display: grid; grid-template-columns: 70px 1fr 48px; gap: 2px 4px;
+    margin-bottom: 16px; user-select: none; -webkit-user-select: none;
+}
+.ed-hora { font-size: 12px; font-weight: 600; color: #4b5563; text-align: right; align-self: center; padding-right: 4px; }
+.ed-oli, .ed-flor {
+    height: 30px; border-radius: 6px; display: flex; align-items: center; justify-content: center;
+    font-size: 13px; background: #f3f4f6; color: rgba(0,0,0,0.7);
+}
+.ed-oli { touch-action: none; cursor: pointer; font-weight: 600; }
+.ed-flor { font-weight: 700; }
+
+.editor-notas { margin-bottom: 16px; }
+.btn-whatsapp { background: #fff; border: 1px solid #25D366; color: #128C7E; margin-top: 10px; }
+.editor-grid .celda-m { background: var(--color-m); }
+.editor-grid .celda-g { background: var(--color-g); }
+.editor-grid .celda-c { background: var(--color-c); }
+.editor-grid .celda-f { background: var(--color-f); }

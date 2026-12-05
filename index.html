@@ -4,6 +4,14 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Horarios</title>
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="theme-color" content="#ffffff">
+    <link rel="icon" href="icons/icon-192.png">
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Horarios">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -44,43 +52,36 @@
         <div class="modal-overlay" id="modalOverlay"></div>
         <div class="modal-content bottom-sheet">
             <div class="drag-handle"></div>
-            
-            <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 15px;">
-                <h3 id="modalTitle" style="margin:0; font-size: 20px;">Editar Día</h3>
+
+            <div class="modal-head">
+                <h3 id="modalTitle">Editar Día</h3>
                 <span id="closeModal" class="close-btn">&times;</span>
             </div>
 
-            <div class="card card-oli">
-                <strong>📍 Dónde está Oli:</strong>
-                <div class="input-row">
-                    <label>Desde:<br> <select id="oliDesde"></select></label>
-                    <label>Hasta:<br> <select id="oliHasta"></select></label>
+            <div class="editor-controles">
+                <div>
+                    <strong class="editor-label">📍 Pintar a Oli en:</strong>
+                    <div class="radio-group">
+                        <label><input type="radio" name="oliUbicacion" value="M" checked> <span>Miraflores</span></label>
+                        <label><input type="radio" name="oliUbicacion" value="G"> <span>Guarangos</span></label>
+                        <label><input type="radio" name="oliUbicacion" value="C"> <span>Calle 11</span></label>
+                    </div>
                 </div>
-                <div class="radio-group">
-                    <label><input type="radio" name="oliUbicacion" value="M" checked> <span>Miraflores</span></label>
-                    <label><input type="radio" name="oliUbicacion" value="G"> <span>Guarangos</span></label>
-                    <label><input type="radio" name="oliUbicacion" value="C"> <span>Calle 11</span></label>
-                </div>
-                <button onclick="aplicarBloqueOli()" class="btn btn-outline">Registrar donde está Oli</button>
+                <label class="editor-label">👩‍🍼 Ingreso de Flor (9 horas):
+                    <select id="florIngreso"></select>
+                </label>
             </div>
 
-            <div class="card card-flor">
-                <strong>👩‍🍼 Turno de Flor:</strong>
-                <div style="margin-top: 10px;">
-                    <label>Hora de Ingreso: <select id="florIngreso" style="width:100%; margin-top:5px;"></select></label>
-                </div>
-                <p class="hint-text">* Se asignarán 9 horas consecutivas.</p>
-                <button onclick="aplicarTurnoFlor()" class="btn btn-outline" style="background:white;">Registrar turno</button>
-            </div>
+            <p class="hint-text">Toca o arrastra el dedo sobre la columna Oli para pintar.</p>
+            <div id="editorGrid" class="editor-grid"></div>
 
-            <div style="margin-bottom:20px;">
-                <strong>Comentarios del día:</strong>
+            <div class="editor-notas">
+                <strong class="editor-label">Comentarios del día:</strong>
                 <textarea id="comentariosDia" placeholder="Ej: Cita médica a las 4pm..."></textarea>
             </div>
 
-            <button id="btnGuardar" onclick="guardarDiaEnFirebase()" class="btn btn-primary">
-                Guardar Cambios
-            </button>
+            <button id="btnGuardar" onclick="guardarDiaEnFirebase()" class="btn btn-primary">Guardar Cambios</button>
+            <button id="btnWhatsapp" onclick="compartirWhatsapp()" class="btn btn-whatsapp">Compartir por WhatsApp</button>
         </div>
     </div>
 
