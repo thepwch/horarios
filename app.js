@@ -89,6 +89,19 @@ function generarSemanaPorDefecto() {
     return estructuraSemana;
 }
 
+// --- UTILIDADES DE FECHA ---
+function esMismaFecha(a, b) {
+    return a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
+}
+
+// Índice del bloque horario que corresponde a la hora actual
+function indiceBloqueActual() {
+    const h = new Date().getHours();
+    if (h < 9) return 0;                       // Despertar
+    if (h > 21) return bloquesHorarios.length - 1; // Dormir
+    return bloquesHorarios.indexOf(String(h).padStart(2, '0') + ":00");
+}
+
 function renderizarTabla(datosSemana) {
     const headerDias = document.getElementById('headerDias');
     const subHeaderEntidades = document.getElementById('subHeaderEntidades');
@@ -100,55 +113,70 @@ function renderizarTabla(datosSemana) {
     tableBody.innerHTML = '';
 
     let fechaLunes = obtenerLunes(fechaActualVista);
+    const hoy = new Date();
 
     const nombresCortos = {
         "Lunes": "Lun", "Martes": "Mar", "Miércoles": "Mie",
         "Jueves": "Jue", "Viernes": "Vie", "Sábado": "Sab"
     };
 
+    // Qué día de la semana visible es hoy (si alguno)
+    let diaHoy = null;
+
     // 1. Crear columnas de los días (Con raya separadora fin-dia)
+    let htmlHeader = '';
+    let htmlSub = '';
     diasSemana.forEach((dia, index) => {
         let fechaDelDia = new Date(fechaLunes);
         fechaDelDia.setDate(fechaLunes.getDate() + index);
-        
+
+        const esHoy = esMismaFecha(fechaDelDia, hoy);
+        if (esHoy) diaHoy = dia;
+        const claseHoy = esHoy ? ' dia-actual' : '';
+
+        const tieneNota = (datosSemana[dia].comentarios || '').trim() !== '';
+        const tagHoy = esHoy ? '<span class="tag-hoy">HOY</span>' : '';
+        const puntoNota = tieneNota ? '<span class="dot-nota"></span>' : '';
+
         let tituloDia = `${nombresCortos[dia]} ${fechaDelDia.getDate()}`;
 
-        // El th del día tiene la clase 'fin-dia'
-        headerDias.innerHTML += `<th colspan="2" class="dia-header fin-dia" style="cursor:pointer;" onclick="abrirModalEdicion('${dia}')">${tituloDia}</th>`;
-        
-        // Reducimos "Oli" y "Flor" a "O" y "F" para ganar espacio
-        subHeaderEntidades.innerHTML += `<td>O</td><td class="fin-dia">F</td>`;
+        htmlHeader += `<th colspan="2" class="dia-header fin-dia${claseHoy}" onclick="abrirModalEdicion('${dia}')">${tagHoy}${tituloDia}${puntoNota}</th>`;
+        htmlSub += `<td class="${claseHoy.trim()}">O</td><td class="fin-dia${claseHoy}">F</td>`;
     });
+    headerDias.innerHTML += htmlHeader;
+    subHeaderEntidades.innerHTML += htmlSub;
 
     // 2. Crear filas de horarios
+    let htmlBody = '';
     bloquesHorarios.forEach(bloque => {
         let filaHTML = `<tr><td class="sticky-col">${bloque}</td>`;
-        
+
         diasSemana.forEach(dia => {
             let dataBloque = datosSemana[dia].bloques[bloque] || { oli: "", flor: "" };
-            
-            let claseOli = dataBloque.oli ? `celda-${dataBloque.oli.toLowerCase()}` : '';
-            // A Flor SIEMPRE le ponemos la clase fin-dia para dibujar la línea blanca
-            let claseFlor = dataBloque.flor ? `celda-${dataBloque.flor.toLowerCase()} fin-dia` : 'fin-dia';
+            const claseHoy = dia === diaHoy ? ' dia-actual' : '';
 
-            filaHTML += `<td class="${claseOli}">${dataBloque.oli}</td>`;
+            let claseOli = (dataBloque.oli ? `celda-${dataBloque.oli.toLowerCase()}` : '') + claseHoy;
+            // A Flor SIEMPRE le ponemos la clase fin-dia para dibujar la línea blanca
+            let claseFlor = (dataBloque.flor ? `celda-${dataBloque.flor.toLowerCase()} fin-dia` : 'fin-dia') + claseHoy;
+
+            filaHTML += `<td class="${claseOli.trim()}">${dataBloque.oli}</td>`;
             filaHTML += `<td class="${claseFlor}">${dataBloque.flor}</td>`;
         });
 
         filaHTML += `</tr>`;
-        tableBody.innerHTML += filaHTML;
+        htmlBody += filaHTML;
     });
+    tableBody.innerHTML = htmlBody;
 
     // Mostrar comentarios abajo
     const listaComentarios = document.getElementById('listaComentarios');
-    listaComentarios.innerHTML = ''; 
+    listaComentarios.innerHTML = '';
     let hayComentarios = false;
 
     diasSemana.forEach(dia => {
         let comentario = datosSemana[dia].comentarios;
         if (comentario && comentario.trim() !== "") {
             hayComentarios = true;
-            // Solo el comentario, minimalista
             listaComentarios.innerHTML += `<p><strong>${dia}:</strong> ${comentario}</p>`;
         }
     });
@@ -158,179 +186,20 @@ function renderizarTabla(datosSemana) {
     }
 }
 
-// Inicialización de prueba en local
-//const semanaDePrueba = generarSemanaPorDefecto();
-//renderizarTabla(semanaDePrueba);
-
-// Declaramos la variable global para que el sistema la reconozca
-let semanaDePrueba = {};
-
-// --- INICIALIZACIÓN DE LA APLICACIÓN ---
-// --- INICIALIZACIÓN DE LA APLICACIÓN (CORREGIDA) ---
-window.inicializarApp = async function() {
-    let lunes = obtenerLunes(fechaActualVista);
-    semanaActualId = generarIdSemana(lunes);
-    actualizarTituloWeb(lunes);
-
-    try {
-        const semanaRef = doc(db, "semanas", semanaActualId);
-        const docSnap = await getDoc(semanaRef);
-
-        // 1. Siempre empezamos armando la semana por defecto perfecta
-        semanaDePrueba = generarSemanaPorDefecto();
-
-        // 2. Si encontramos datos en la nube, "planchamos" esos cambios encima
-        if (docSnap.exists()) {
-            let datosGuardados = docSnap.data();
-            for (let dia in datosGuardados) {
-                semanaDePrueba[dia] = datosGuardados[dia];
-            }
-            console.log("Datos de la nube combinados con éxito.");
-        }
-        
-        renderizarTabla(semanaDePrueba);
-        
-    } catch (error) {
-        console.error("Error al conectar:", error);
-        semanaDePrueba = generarSemanaPorDefecto();
-        renderizarTabla(semanaDePrueba);
-    }
-};
-// Ejecutamos la función apenas cargue la página
-//inicializarApp();
-
-// Variable para saber qué día estamos editando actualmente
-let diaSeleccionado = "";
-// Usaremos la variable global semanaDePrueba que ya tienes creada para guardar los datos en memoria
-
-// Llenar los campos de selección con los horarios (Incluye Despertar y Dormir)
-const cargarDesplegables = () => {
-    const selects = ['oliDesde', 'oliHasta', 'florIngreso'];
-    selects.forEach(id => {
-        const select = document.getElementById(id);
-        select.innerHTML = ''; // Limpiamos primero
-        bloquesHorarios.forEach(bloque => {
-            select.innerHTML += `<option value="${bloque}">${bloque}</option>`;
-        });
-    });
-};
-cargarDesplegables(); // Se ejecuta al abrir la app
-
-// Cerrar el modal al hacer clic afuera de la caja blanca
-window.addEventListener('click', function(event) {
-    let modal = document.getElementById('editModal');
-    if (event.target === modal) {
-        modal.style.display = 'none';
-    }
-});
-
-// --- LÓGICA DE ANIMACIÓN DEL MODAL ---
-window.abrirModalEdicion = function(dia) {
-    diaSeleccionado = dia;
-    document.getElementById('modalTitle').innerText = `Editar: ${dia}`;
-    document.getElementById('comentariosDia').value = semanaDePrueba[dia].comentarios || "";
-    
-    let modal = document.getElementById('editModal');
-    modal.style.display = 'block'; // Lo mostramos en el DOM
-    
-    // Un pequeño retraso para que el navegador aplique la transición CSS
-    setTimeout(() => {
-        modal.classList.add('show');
-    }, 10);
-};
-
-// Función maestra para cerrar con animación
-function cerrarModalAnimado() {
-    let modal = document.getElementById('editModal');
-    modal.classList.remove('show'); // Dispara la animación de bajada
-    
-    // Esperamos a que baje antes de ocultarlo completamente
-    setTimeout(() => {
-        modal.style.display = 'none';
-    }, 300);
+// Desplaza suavemente la tabla para centrar la fila de la hora actual
+function autoscrollHoraActual() {
+    const contenedor = document.querySelector('.table-container');
+    const fila = document.getElementById('tableBody').rows[indiceBloqueActual()];
+    if (!contenedor || !fila) return;
+    const rc = contenedor.getBoundingClientRect();
+    const rf = fila.getBoundingClientRect();
+    const destino = contenedor.scrollTop + (rf.top - rc.top) - rc.height / 2 + rf.height / 2;
+    contenedor.scrollTo({ top: Math.max(0, destino), behavior: 'smooth' });
 }
 
-// Cerrar tocando la X o el botón de guardar
-document.getElementById('closeModal').addEventListener('click', cerrarModalAnimado);
-
-// Cerrar tocando el fondo oscuro
-document.getElementById('modalOverlay').addEventListener('click', cerrarModalAnimado);
-
-// (Asegúrate de cambiar en tu función guardarDiaEnFirebase() la línea que dice 
-// document.getElementById('editModal').style.display = 'none'; 
-// por: cerrarModalAnimado(); para que también se cierre con estilo).
-
-// 2. LÓGICA V2: Aplicar bloque de horas a Oli (Actualizado para Desplegables)
-window.aplicarBloqueOli = function() {
-    let desdeVal = document.getElementById('oliDesde').value;
-    let hastaVal = document.getElementById('oliHasta').value;
-    let ubiSeleccionada = document.querySelector('input[name="oliUbicacion"]:checked').value;
-    
-    // Buscamos en qué posición de la lista están las horas seleccionadas
-    let idxDesde = bloquesHorarios.indexOf(desdeVal);
-    let idxHasta = bloquesHorarios.indexOf(hastaVal);
-    
-    if (idxDesde > idxHasta) return alert("La hora de inicio debe ser antes que la hora de fin.");
-    
-    bloquesHorarios.forEach((bloque, idx) => {
-        // Pintamos todo lo que esté entre el índice de inicio y el índice de fin
-        if (idx >= idxDesde && idx <= idxHasta) {
-            semanaDePrueba[diaSeleccionado].bloques[bloque].oli = ubiSeleccionada;
-        }
-    });
-    
-    renderizarTabla(semanaDePrueba);
-    alert(`Ubicación aplicada de ${desdeVal} a ${hastaVal}.`);
-};
-
-// 3. LÓGICA V2: Calcular 9 horas automáticas de Flor (Actualizado para Desplegables)
-window.aplicarTurnoFlor = function() {
-    let horaIngreso = document.getElementById('florIngreso').value;
-    let idxIngreso = bloquesHorarios.indexOf(horaIngreso);
-    let horasAsignadas = 0;
-    
-    bloquesHorarios.forEach((bloque, idx) => {
-        // Flor nunca está en Despertar ni Dormir
-        if (bloque === "Despertar" || bloque === "Dormir") {
-            semanaDePrueba[diaSeleccionado].bloques[bloque].flor = "";
-            return;
-        }
-        
-        // Si el bloque actual es igual o posterior a la hora de ingreso y van menos de 9 horas
-        if (idx >= idxIngreso && horasAsignadas < 9) {
-            semanaDePrueba[diaSeleccionado].bloques[bloque].flor = "F";
-            horasAsignadas++;
-        } else {
-            semanaDePrueba[diaSeleccionado].bloques[bloque].flor = ""; // Borramos el resto
-        }
-    });
-    
-    renderizarTabla(semanaDePrueba);
-    alert(`Turno de 9 horas para Flor calculado desde ${horaIngreso}.`);
-};
-
-// 4. GUARDAR EN BASE DE DATOS (FIREBASE)
-window.guardarDiaEnFirebase = async function() {
-    try {
-        // 1. Guardamos el comentario escrito en la memoria local
-        semanaDePrueba[diaSeleccionado].comentarios = document.getElementById('comentariosDia').value;
-        
-        // 2. Guardamos en Firebase
-        const semanaRef = doc(db, "semanas", semanaActualId);
-        await setDoc(semanaRef, semanaDePrueba);
-        
-        // --- AQUÍ ESTÁ EL CAMBIO ---
-        // 3. Refrescamos la tabla inmediatamente para que el comentario aparezca abajo
-        renderizarTabla(semanaDePrueba);
-        
-        alert(`¡Excelente! Los horarios y comentarios se guardaron.`);
-        cerrarModalAnimado(); // Cerramos el panel
-        
-    } catch (error) {
-        console.error("Error guardando datos:", error);
-        alert("Hubo un error al conectar con la base de datos.");
-    }
-};
+// Datos de la semana en pantalla (lo confirmado en Firestore + vista previa de la edición en curso)
+let semanaDePrueba = {};
+let primeraCarga = true;
 
 // --- MOTOR DE NAVEGACIÓN TEMPORAL ---
 
@@ -367,41 +236,189 @@ function actualizarTituloWeb(fechaLunes) {
     document.getElementById('weekTitle').innerText = texto;
 }
 
-// --- INICIALIZACIÓN DE LA APLICACIÓN (ACTUALIZADA) ---
+// --- INICIALIZACIÓN DE LA APLICACIÓN ---
+// Parte siempre de la semana por defecto y "plancha" encima lo guardado en la nube,
+// completando días o bloques que falten con su plantilla.
 window.inicializarApp = async function() {
-    // A. Calculamos el lunes y actualizamos el ID y el título
     let lunes = obtenerLunes(fechaActualVista);
     semanaActualId = generarIdSemana(lunes);
     actualizarTituloWeb(lunes);
+
+    semanaDePrueba = generarSemanaPorDefecto();
 
     try {
         const semanaRef = doc(db, "semanas", semanaActualId);
         const docSnap = await getDoc(semanaRef);
 
         if (docSnap.exists()) {
-            semanaDePrueba = docSnap.data();
-        } else {
-            semanaDePrueba = generarSemanaPorDefecto();
+            let datosGuardados = docSnap.data();
+            for (let dia in datosGuardados) {
+                if (!semanaDePrueba[dia]) continue; // ignoramos claves desconocidas
+                let guardado = datosGuardados[dia] || {};
+                semanaDePrueba[dia] = {
+                    ...semanaDePrueba[dia],
+                    ...guardado,
+                    bloques: { ...semanaDePrueba[dia].bloques, ...(guardado.bloques || {}) }
+                };
+            }
         }
-        
-        renderizarTabla(semanaDePrueba);
-        
     } catch (error) {
         console.error("Error al conectar:", error);
-        semanaDePrueba = generarSemanaPorDefecto();
+    }
+
+    renderizarTabla(semanaDePrueba);
+
+    if (primeraCarga) {
+        primeraCarga = false;
+        requestAnimationFrame(autoscrollHoraActual);
+    }
+};
+
+// --- MODAL DE EDICIÓN ---
+
+// Día que se está editando y copia de cómo estaba antes de abrir el modal
+let diaSeleccionado = "";
+let respaldoDia = null;
+let guardando = false;
+
+// Llenar los campos de selección con los horarios (Incluye Despertar y Dormir)
+const cargarDesplegables = () => {
+    const selects = ['oliDesde', 'oliHasta', 'florIngreso'];
+    selects.forEach(id => {
+        const select = document.getElementById(id);
+        select.innerHTML = '';
+        bloquesHorarios.forEach(bloque => {
+            select.innerHTML += `<option value="${bloque}">${bloque}</option>`;
+        });
+    });
+};
+cargarDesplegables();
+
+window.abrirModalEdicion = function(dia) {
+    diaSeleccionado = dia;
+    respaldoDia = JSON.parse(JSON.stringify(semanaDePrueba[dia])); // borrador: guardamos el estado original
+    document.getElementById('modalTitle').innerText = `Editar: ${dia}`;
+    document.getElementById('comentariosDia').value = semanaDePrueba[dia].comentarios || "";
+
+    let modal = document.getElementById('editModal');
+    modal.style.display = 'block';
+    setTimeout(() => modal.classList.add('show'), 10);
+};
+
+function cerrarModalAnimado() {
+    let modal = document.getElementById('editModal');
+    modal.classList.remove('show');
+    setTimeout(() => { modal.style.display = 'none'; }, 300);
+}
+
+// Cerrar sin guardar: descartamos la vista previa y volvemos al estado original
+function cancelarEdicion() {
+    if (guardando) return;
+    if (respaldoDia && diaSeleccionado) {
+        semanaDePrueba[diaSeleccionado] = respaldoDia;
+        respaldoDia = null;
         renderizarTabla(semanaDePrueba);
+    }
+    cerrarModalAnimado();
+}
+
+document.getElementById('closeModal').addEventListener('click', cancelarEdicion);
+document.getElementById('modalOverlay').addEventListener('click', cancelarEdicion);
+
+// Aplicar bloque de horas a Oli (vista previa hasta guardar)
+window.aplicarBloqueOli = function() {
+    let desdeVal = document.getElementById('oliDesde').value;
+    let hastaVal = document.getElementById('oliHasta').value;
+    let ubiSeleccionada = document.querySelector('input[name="oliUbicacion"]:checked').value;
+
+    let idxDesde = bloquesHorarios.indexOf(desdeVal);
+    let idxHasta = bloquesHorarios.indexOf(hastaVal);
+
+    if (idxDesde > idxHasta) return alert("La hora de inicio debe ser antes que la hora de fin.");
+
+    bloquesHorarios.forEach((bloque, idx) => {
+        if (idx >= idxDesde && idx <= idxHasta) {
+            semanaDePrueba[diaSeleccionado].bloques[bloque].oli = ubiSeleccionada;
+        }
+    });
+
+    renderizarTabla(semanaDePrueba);
+};
+
+// Calcular 9 horas automáticas de Flor (vista previa hasta guardar)
+window.aplicarTurnoFlor = function() {
+    let horaIngreso = document.getElementById('florIngreso').value;
+    let idxIngreso = bloquesHorarios.indexOf(horaIngreso);
+    let horasAsignadas = 0;
+
+    bloquesHorarios.forEach((bloque, idx) => {
+        // Flor nunca está en Despertar ni Dormir
+        if (bloque === "Despertar" || bloque === "Dormir") {
+            semanaDePrueba[diaSeleccionado].bloques[bloque].flor = "";
+            return;
+        }
+        if (idx >= idxIngreso && horasAsignadas < 9) {
+            semanaDePrueba[diaSeleccionado].bloques[bloque].flor = "F";
+            horasAsignadas++;
+        } else {
+            semanaDePrueba[diaSeleccionado].bloques[bloque].flor = "";
+        }
+    });
+
+    renderizarTabla(semanaDePrueba);
+};
+
+// GUARDAR EN BASE DE DATOS (FIREBASE)
+window.guardarDiaEnFirebase = async function() {
+    if (guardando) return;
+    const btn = document.getElementById('btnGuardar');
+    const textoOriginal = btn.innerHTML;
+    const comentarioAnterior = semanaDePrueba[diaSeleccionado].comentarios;
+
+    guardando = true;
+    btn.disabled = true;
+    btn.innerHTML = 'Guardando…';
+
+    try {
+        semanaDePrueba[diaSeleccionado].comentarios = document.getElementById('comentariosDia').value;
+
+        const semanaRef = doc(db, "semanas", semanaActualId);
+        await setDoc(semanaRef, semanaDePrueba);
+
+        respaldoDia = null; // ya es definitivo
+        renderizarTabla(semanaDePrueba);
+
+        btn.classList.add('btn-ok');
+        btn.innerHTML = '✓ Guardado';
+        setTimeout(() => {
+            cerrarModalAnimado();
+            setTimeout(() => {
+                btn.classList.remove('btn-ok');
+                btn.innerHTML = textoOriginal;
+                btn.disabled = false;
+                guardando = false;
+            }, 300);
+        }, 800);
+
+    } catch (error) {
+        console.error("Error guardando datos:", error);
+        semanaDePrueba[diaSeleccionado].comentarios = comentarioAnterior;
+        btn.innerHTML = textoOriginal;
+        btn.disabled = false;
+        guardando = false;
+        alert("No se pudo guardar: hubo un error al conectar con la base de datos. Revisa tu conexión e inténtalo de nuevo.");
     }
 };
 
 // --- EVENTOS DE LOS BOTONES < y > ---
 document.getElementById('prevWeek').addEventListener('click', () => {
-    fechaActualVista.setDate(fechaActualVista.getDate() - 7); // Retrocedemos 7 días
-    inicializarApp(); // Volvemos a consultar a la base de datos
+    fechaActualVista.setDate(fechaActualVista.getDate() - 7);
+    inicializarApp();
 });
 
 document.getElementById('nextWeek').addEventListener('click', () => {
-    fechaActualVista.setDate(fechaActualVista.getDate() + 7); // Avanzamos 7 días
-    inicializarApp(); // Volvemos a consultar a la base de datos
+    fechaActualVista.setDate(fechaActualVista.getDate() + 7);
+    inicializarApp();
 });
 
 // Ejecutamos la función apenas cargue la página

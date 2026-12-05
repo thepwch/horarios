@@ -199,3 +199,27 @@ textarea { height: 80px; resize: none; }
 .radio-group label:has(input[value="C"]:checked) { border-color: #7b1fa2; background-color: var(--color-c); font-weight: bold; }
 
 .hint-text { font-size: 12px; color: #6b7280; margin: 8px 0; }
+/* =========================================================
+   7. LECTURA DIARIA: día actual, notas y confirmación
+   ========================================================= */
+.dia-header { position: relative; }
+.dia-header.dia-actual { background: #dbeafe; color: var(--primary); }
+.sub-header td.dia-actual { background: #eef4ff; color: var(--primary); }
+tbody td.dia-actual:not(.celda-m):not(.celda-g):not(.celda-c):not(.celda-f) { background: #eef4ff; }
+.tag-hoy {
+    position: absolute; top: 1px; left: 50%; transform: translateX(-50%);
+    font-size: 8px; font-weight: 700; letter-spacing: 0.5px;
+    color: #fff; background: var(--primary); border-radius: 4px; padding: 0 4px; line-height: 12px;
+}
+.dot-nota {
+    display: inline-block; width: 6px; height: 6px; border-radius: 50%;
+    background: #f59e0b; margin-left: 3px; vertical-align: super;
+}
+.btn-primary:disabled { opacity: 0.85; }
+.btn-primary.btn-ok { background: #16a34a; box-shadow: 0 4px 10px rgba(22, 163, 74, 0.25); opacity: 1; }
+/* Encabezado de días fijo al desplazar la tabla (necesario con el autoscroll en pantallas bajas) */
+#horarioTable thead { position: sticky; top: 0; z-index: 3; background: var(--card-bg); }
+#horarioTable thead .sub-header td:not(.dia-actual) { background: var(--card-bg); }
+#horarioTable thead .sticky-col { background: var(--bg-app); }
+#horarioTable thead .dia-header { border-bottom: none; box-shadow: inset 0 -1px 0 #ddd; }
+#horarioTable thead .sub-header td { border-bottom: none; box-shadow: inset 0 -1px 0 #ddd; }
