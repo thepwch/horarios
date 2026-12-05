@@ -368,3 +368,14 @@ td.tramo-fin { border-bottom-left-radius: 6px; border-bottom-right-radius: 6px; 
 .icon-btn:active { background: #f3f4f6; }
 
 .btn-config { color: #4b5563; }
+
+/* Línea sutil de la hora actual */
+.table-container { position: relative; }
+.linea-hora {
+    position: absolute; right: 0; height: 0; z-index: 2; pointer-events: none;
+    border-top: 1.5px solid rgba(220, 38, 38, 0.75);
+}
+.linea-hora::before {
+    content: ""; position: absolute; left: -3px; top: -4.5px;
+    width: 7px; height: 7px; border-radius: 50%; background: rgba(220, 38, 38, 0.9);
+}

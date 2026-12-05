@@ -217,7 +217,40 @@ function renderizarTabla() {
         if (c && c.trim() !== "") htmlNotas += `<p><strong>${nombresCortos[dia]} ${fechaDeDia(dia).getDate()}:</strong> ${escaparHTML(c)}</p>`;
     });
     document.getElementById('listaComentarios').innerHTML = htmlNotas || '<p style="color: #ccc;"><em>Sin notas.</em></p>';
+    posicionarLineaHora();
 }
+
+// --- LÍNEA DE LA HORA ACTUAL ---
+// Línea sutil a la altura exacta del minuto actual, solo si hoy está en la semana visible
+function posicionarLineaHora() {
+    const contenedor = document.querySelector('.table-container');
+    let linea = document.getElementById('lineaHora');
+    if (!linea) {
+        linea = document.createElement('div');
+        linea.id = 'lineaHora';
+        linea.className = 'linea-hora';
+        contenedor.appendChild(linea);
+    }
+    const ahora = new Date();
+    const lunes = obtenerLunes(fechaActualVista);
+    const enSemana = diasSemana.some((_, i) => {
+        const f = new Date(lunes); f.setDate(lunes.getDate() + i);
+        return esMismaFecha(f, ahora);
+    });
+    const fila = document.getElementById('tableBody').rows[indiceBloqueActual()];
+    if (!enSemana || !fila) { linea.style.display = 'none'; return; }
+
+    const h = ahora.getHours();
+    // Dentro de 09:00–21:59 la línea avanza con los minutos; en Despertar y Dormir va al centro de la fila
+    const fraccion = (h >= 9 && h <= 21) ? ahora.getMinutes() / 60 : 0.5;
+    const tabla = document.getElementById('horarioTable');
+    const primeraCol = fila.cells[0];
+    linea.style.display = 'block';
+    linea.style.top = `${tabla.offsetTop + fila.offsetTop + fila.offsetHeight * fraccion}px`;
+    linea.style.left = `${primeraCol.offsetWidth - 3}px`;
+}
+setInterval(posicionarLineaHora, 60 * 1000);
+window.addEventListener('resize', posicionarLineaHora);
 
 function autoscrollHoraActual() {
     const contenedor = document.querySelector('.table-container');
