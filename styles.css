@@ -2,7 +2,7 @@
    1. VARIABLES Y REINICIO
    ========================================================= */
 :root {
-    --color-m: #A5D6A7; 
+    --color-m: #CFD8DC; 
     --color-g: #FFCC80; 
     --color-c: #CE93D8; 
     --color-f: #81D4FA; 
@@ -194,7 +194,7 @@ textarea { height: 80px; resize: none; }
     cursor: pointer; transition: all 0.2s; 
 }
 .radio-group input { position: absolute; opacity: 0; }
-.radio-group label:has(input[value="M"]:checked) { border-color: #2e7d32; background-color: var(--color-m); font-weight: bold; }
+.radio-group label:has(input[value="M"]:checked) { border-color: #607D8B; background-color: var(--color-m); font-weight: bold; }
 .radio-group label:has(input[value="G"]:checked) { border-color: #ef6c00; background-color: var(--color-g); font-weight: bold; }
 .radio-group label:has(input[value="C"]:checked) { border-color: #7b1fa2; background-color: var(--color-c); font-weight: bold; }
 
